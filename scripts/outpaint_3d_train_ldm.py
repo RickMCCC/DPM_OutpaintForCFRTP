@@ -475,7 +475,8 @@ def optimizer_parameter_groups(model, backbone_lr: float, guidance_lr: float):
         if id(parameter) not in backbone_ids
     ]
     if not guidance_parameters:
-        raise ValueError("Warm-start training requires trainable guidance parameters")
+        # Plain concat-only model (use_multiscale_context=False): one backbone group.
+        return [{"params": backbone_parameters, "lr": backbone_lr, "name": "backbone"}]
     return [
         {"params": backbone_parameters, "lr": backbone_lr, "name": "backbone"},
         {"params": guidance_parameters, "lr": guidance_lr, "name": "guidance"},
@@ -1784,6 +1785,8 @@ def main():
     backbone_source_state = None
     backbone_checkpoint_hash = ""
     if args.backbone_checkpoint and not args.resume_checkpoint:
+        if model.guidance_pyramid is None:
+            raise ValueError("Warm-start training requires trainable guidance parameters")
         logger.log(f"Warm-starting UNet backbone from {args.backbone_checkpoint}...")
         backbone_source_state, backbone_checkpoint_hash = load_pretrained_backbone(
             model, args.backbone_checkpoint, vae_checkpoint_hash

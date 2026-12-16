@@ -176,6 +176,16 @@ class NumericContractTests(unittest.TestCase):
         set_backbone_trainable(model, True)
         self.assertTrue(all(parameter.requires_grad for parameter in model.unet.parameters()))
 
+    def test_plain_model_without_guidance_has_single_optimizer_group(self):
+        base = _guided_model().unet
+        plain = CondUNet(base, use_multiscale_context=False, use_structure_guidance=False)
+        groups = optimizer_parameter_groups(plain, backbone_lr=1e-4, guidance_lr=1e-4)
+        self.assertEqual([group["name"] for group in groups], ["backbone"])
+        self.assertEqual(
+            sum(p.numel() for p in groups[0]["params"]),
+            sum(p.numel() for p in plain.parameters()),
+        )
+
     def test_structure_tensor_flip_and_fiber_direction(self):
         coords = torch.arange(16, dtype=torch.float32)
         z, y, x = torch.meshgrid(coords, coords, coords, indexing="ij")
